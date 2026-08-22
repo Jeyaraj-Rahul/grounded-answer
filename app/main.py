@@ -1,17 +1,13 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 
 from app.config import Settings
-from app.generation.answer_generator import generate_deterministic, validate_response
-from app.ingestion.parser import parse_manual
-from app.models.schemas import Response
-from app.reasoning.contradiction_detector import find_conflicts
-from app.reasoning.evidence_checker import assess
-from app.reasoning.refusal_logic import conflict, insufficient
-from app.retrieval.retriever import ClauseRetriever
-from app.retrieval.vector_store import save_clauses
+from app.generation import generate_deterministic, validate_response
+from app.ingestion import parse_manual
+from app.models import Response
+from app.reasoning import assess, conflict, find_conflicts, insufficient
+from app.retrieval import ClauseRetriever, save_clauses
 
 
 def build_retriever(settings: Settings) -> ClauseRetriever:

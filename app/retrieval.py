@@ -1,28 +1,47 @@
+"""Local vector retrieval and persistent clause-index helpers."""
 from __future__ import annotations
 
+import json
+import re
+from pathlib import Path
+
+from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-from app.models.schemas import Clause, RetrievedClause
-from app.retrieval.embeddings import Embedder
+from app.models import Clause, RetrievedClause
+
+
+class Embedder:
+    """Deterministic, lightweight lexical vectorizer for policy text."""
+    def __init__(self) -> None:
+        self.vectorizer = TfidfVectorizer(ngram_range=(1, 2), stop_words="english",
+                                          sublinear_tf=True, preprocessor=_normalise)
+
+    def fit_transform(self, texts: list[str]):
+        return self.vectorizer.fit_transform(texts)
+
+    def transform(self, texts: list[str]):
+        return self.vectorizer.transform(texts)
+
+
+def _normalise(text: str) -> str:
+    text = text.lower().replace("resources", "resource")
+    return re.sub(r"\b([a-z]{4,})s\b", r"\1", text)
 
 
 class ClauseRetriever:
     def __init__(self, clauses: list[Clause]) -> None:
         self.clauses = clauses
         self.embedder = Embedder()
-        # Include hierarchy so questions about a named topic match its clause.
         self.matrix = self.embedder.fit_transform([f"{c.part} {c.section} {c.clause_id} {c.text}" for c in clauses])
 
     def search(self, question: str, top_k: int = 8) -> list[RetrievedClause]:
         q = question.lower()
         scores = cosine_similarity(self.embedder.transform([_expand_question(question)]), self.matrix)[0]
-        # A modest transparent lexical bonus prevents generic deadline clauses from
-        # displacing clauses that carry the question's distinctive subject words.
         for i, clause in enumerate(self.clauses):
             text = f"{clause.section} {clause.text}".lower()
-            if "how long" in q or "deadline" in q:
-                if "days" in text or "weeks" in text:
-                    scores[i] += 0.08
+            if ("how long" in q or "deadline" in q) and ("days" in text or "weeks" in text):
+                scores[i] += 0.08
             if "employment" in q and "income" in q and "disregard" in q and "employment" in text:
                 scores[i] += 0.12
             if "resource" in q and "resource" in text and "countable" in text:
@@ -32,7 +51,6 @@ class ClauseRetriever:
 
 
 def _expand_question(question: str) -> str:
-    """Map ordinary question wording to neutral policy vocabulary, not policy rules."""
     q = question.lower()
     additions: list[str] = []
     if "apply" in q or "application" in q:
@@ -48,3 +66,12 @@ def _expand_question(question: str) -> str:
     if "request" in q and "review" in q:
         additions.append("request review")
     return question + " " + " ".join(additions)
+
+
+def save_clauses(clauses: list[Clause], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps([c.to_dict() for c in clauses], indent=2), encoding="utf-8")
+
+
+def load_clauses(path: Path) -> list[Clause]:
+    return [Clause(**item) for item in json.loads(path.read_text(encoding="utf-8"))]

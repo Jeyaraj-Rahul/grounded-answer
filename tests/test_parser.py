@@ -1,5 +1,5 @@
 from app.config import Settings
-from app.ingestion.parser import parse_manual
+from app.ingestion import parse_manual
 
 
 def test_clause_ids_and_hierarchy_are_preserved():
