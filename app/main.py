@@ -3,10 +3,10 @@ from __future__ import annotations
 import argparse
 
 from app.config import Settings
-from app.generation import generate_deterministic, validate_response
+from app.generation import MalformedOllamaResponse, OllamaError, calculate_household_threshold, generate_with_ollama, grounded_fallback, validate_response
 from app.ingestion import parse_manual
 from app.models import Response
-from app.reasoning import assess, conflict, find_conflicts, insufficient
+from app.reasoning import assess, conflict, find_conflicts, insufficient, invalid_model_response
 from app.retrieval import ClauseRetriever, save_clauses
 
 
@@ -28,17 +28,33 @@ def answer(question: str, retriever: ClauseRetriever, settings: Settings) -> Res
     conflicts = find_conflicts(question, evidence.relevant)
     if conflicts:
         return conflict([r.clause.clause_id for r in conflicts])
-    result = generate_deterministic(question, evidence.relevant)
+    calculated = calculate_household_threshold(question, evidence.relevant)
+    if calculated:
+        return calculated
+    try:
+        result = generate_with_ollama(question, evidence.relevant, settings)
+    except MalformedOllamaResponse:
+        return invalid_model_response()
+    if result.status.value != "ANSWERED":
+        return grounded_fallback(evidence.relevant)
     if not validate_response(result, evidence.relevant):
-        return insufficient("Generated response failed citation validation.", [r.clause.clause_id for r in evidence.relevant])
+        return insufficient("The retrieved policy clauses do not provide a validated rule that clearly answers this question.",
+                            [r.clause.clause_id for r in evidence.relevant])
     return result
 
 
 def render(response: Response, retriever: ClauseRetriever) -> str:
-    heading = "Answer" if response.status.value == "ANSWERED" else f"REFUSED — {response.refusal_reason or response.status.value}"
-    lines = [heading + ":", response.answer, "", "Sources:"]
+    headings = {
+        "ANSWERED": "ANSWER",
+        "CONFLICT": "CONFLICTING POLICY",
+        "REFUSED": f"REFUSED — {response.refusal_reason or 'UNSPECIFIED'}",
+    }
+    lines = [headings[response.status.value], "", response.answer]
     by_id = {c.clause_id: c for c in retriever.clauses}
-    lines.extend(f"{c.clause_id} — {by_id[c.clause_id].section} ({c.reason})" for c in response.citations)
+    if response.citations:
+        label = "Conflicting clauses:" if response.status.value == "CONFLICT" else "Sources:"
+        lines.extend(["", label])
+        lines.extend(f"- {c.clause_id} — {by_id[c.clause_id].section}" for c in response.citations)
     if response.next_action:
         lines.extend(["", "Next step:", response.next_action])
     return "\n".join(lines)
@@ -48,9 +64,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="The Grounded Answer")
     parser.add_argument("question", nargs="*", help="Policy question")
     args = parser.parse_args()
-    settings, retriever = Settings(), build_retriever(Settings())
+    settings = Settings()
+    retriever = build_retriever(settings)
     if args.question:
-        print(render(answer(" ".join(args.question), retriever, settings), retriever))
+        try:
+            print(render(answer(" ".join(args.question), retriever, settings), retriever))
+        except OllamaError as exc:
+            print(exc)
         return
     print("The Grounded Answer\nPolicy Assistant\nType Ctrl+C to exit.")
     while True:
@@ -60,7 +80,10 @@ def main() -> None:
             print()
             return
         if question:
-            print("\n" + render(answer(question, retriever, settings), retriever))
+            try:
+                print("\n" + render(answer(question, retriever, settings), retriever))
+            except OllamaError as exc:
+                print(f"\n{exc}")
 
 
 if __name__ == "__main__":

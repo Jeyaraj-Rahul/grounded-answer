@@ -38,8 +38,16 @@ pytest -q
 
 Copy `.env.example` to `.env` if you want to record local settings. `TOP_K` defaults to
 8; `MIN_RELEVANCE_SCORE` defaults to 0.09. These are safety gates, not confidence scores.
-No API key is needed. `USE_LLM` is reserved for a future optional integration; offline
-mode uses the exact retrieved policy text to avoid inventing policy.
+Generation uses local Ollama; no API key is required. Install and start Ollama, then pull
+the configured model:
+
+```bash
+ollama serve
+ollama pull llama3.2
+python -m app.main "What is the resource limit?"
+```
+
+Set `OLLAMA_HOST` or `OLLAMA_MODEL` in `.env` to use a different local endpoint or model.
 
 ## Examples
 

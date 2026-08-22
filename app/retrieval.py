@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -25,8 +24,8 @@ class Embedder:
 
 
 def _normalise(text: str) -> str:
-    text = text.lower().replace("resources", "resource")
-    return re.sub(r"\b([a-z]{4,})s\b", r"\1", text)
+    """Normalize the one policy-specific plural needed for resource queries."""
+    return text.lower().replace("resources", "resource")
 
 
 class ClauseRetriever:

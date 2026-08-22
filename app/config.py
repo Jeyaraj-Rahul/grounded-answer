@@ -14,5 +14,6 @@ class Settings:
     index_path: Path = ROOT / "vectorstore" / "clauses.json"
     top_k: int = int(os.getenv("TOP_K", "8"))
     min_score: float = float(os.getenv("MIN_RELEVANCE_SCORE", "0.09"))
-    openai_model: str = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-    use_llm: bool = os.getenv("USE_LLM", "false").lower() == "true"
+    ollama_host: str = os.getenv("OLLAMA_HOST", "http://localhost:11434")
+    ollama_model: str = os.getenv("OLLAMA_MODEL", "llama3.2")
+    ollama_timeout_seconds: float = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "120"))
