@@ -1,0 +1,8 @@
+services:
+  grounded-answer:
+    build: .
+    stdin_open: true
+    tty: true
+    environment:
+      TOP_K: ${TOP_K:-8}
+      MIN_RELEVANCE_SCORE: ${MIN_RELEVANCE_SCORE:-0.09}

@@ -1,0 +1,12 @@
+[
+  {"question":"What is the resource limit?", "expected_status":"ANSWERED", "expected_clauses":["\u00a72.4.1"]},
+  {"question":"Can a 17-year-old apply?", "expected_status":"ANSWERED", "expected_clauses":["\u00a72.3.1"]},
+  {"question":"How long may a recipient be away for medical treatment?", "expected_status":"ANSWERED", "expected_clauses":["\u00a73.2.2"]},
+  {"question":"How much employment income is disregarded?", "expected_status":"ANSWERED", "expected_clauses":["\u00a76.4.1"]},
+  {"question":"When must the Department determine an application?", "expected_status":"ANSWERED", "expected_clauses":["\u00a78.3.1"]},
+  {"question":"How long do I have to report a change of circumstances?", "expected_status":"CONFLICT", "expected_clauses":["\u00a74.3.2","\u00a79.1.4"]},
+  {"question":"Can a sanction be imposed when a household includes a child under two?", "expected_status":"ANSWERED", "expected_clauses":["\u00a710.5.3"]},
+  {"question":"How long do I have to request a review?", "expected_status":"ANSWERED", "expected_clauses":["\u00a711.1.2"]},
+  {"question":"What is the deadline for the Panel to issue reasons?", "expected_status":"ANSWERED", "expected_clauses":["\u00a712.3.2"]},
+  {"question":"What is the rule for caring for a pet while receiving assistance?", "expected_status":"REFUSED"}
+]
