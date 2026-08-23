@@ -445,3 +445,68 @@ Possible future improvements include:
 
 ---
 
+---
+
+## Demo Questions
+
+The following questions can be used to demonstrate and evaluate the Policy Assistant.
+
+
+1. **What is the resource limit for a household?**
+   → $4,000 — `§2.4.1`
+
+2. **Can a 17-year-old apply for assistance?**
+   → Yes, subject to the conditions in `§2.3.1`.
+
+3. **What income is counted when calculating household income?**
+   → Employment earnings, self-employment profit, pensions/annuities, adult maintenance, rental income, and specified state/federal payments.
+
+4. **How much employment income is disregarded?**
+   → $120/month under the base rule `§6.4.1(a)`.
+
+5. **Does the employment income disregard apply once per earner?**
+   → No. It applies once per household. `§6.4.2`
+
+6. **What is the income threshold for a household of 3?**
+   → $2,000/month under the base table. `§6.6.1`
+
+---
+
+7. **What is the income threshold for a household of 6?**
+
+8. **What happens if a household's countable resources exceed $4,000?**
+
+9. **What resources are excluded from the resource calculation?**
+
+10. **Is the home where the household lives counted as a resource?**
+
+11. **Is one motor vehicle counted as a resource?**
+
+12. **How is irregular employment income treated?**
+    → It is averaged over the preceding 13 weeks, or a shorter period that fairly reflects circumstances. `§6.3.3`
+
+13. **How is a lump sum normally treated?**
+    → As a resource from the date received, subject to the arrears exception. `§6.3.1–6.3.2`
+
+14. **When does eligibility stop?**
+    → When a recipient ceases to satisfy any eligibility condition. `§2.2.1`
+
+---
+
+
+
+These questions are specifically useful for demonstrating the **Day 1 system's reasoning, conflict detection, and refusal behavior**.
+
+15. **How long do I have to report a change of circumstances?**
+
+This is a useful **conflict test** because the policy manual contains conflicting reporting provisions. The system should identify the conflict rather than arbitrarily choosing one deadline.
+
+16. **What is the deadline for requesting a review?**
+
+17. **What happens if there isn't enough evidence to answer my question?**
+
+18. **What happens if two policy clauses give different deadlines?**
+
+These questions demonstrate that the system is not designed only to retrieve and repeat information. It can also identify situations where the available policy evidence is **insufficient or conflicting** and avoid producing an unsupported answer.
+
+---
