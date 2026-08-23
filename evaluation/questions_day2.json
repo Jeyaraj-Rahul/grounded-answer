@@ -1,0 +1,14 @@
+﻿[
+  {"question": "How much employment income is disregarded for a claim determined on 15 February 2026?", "expected_status": "ANSWERED", "expected_clauses": ["\u00a76.4.1"]},
+  {"question": "How much employment income is disregarded for a claim determined on 10 March 2026?", "expected_status": "ANSWERED", "expected_clauses": ["\u00a76.4.1"]},
+  {"question": "Which earnings disregard applies to my claim, $120 or $175?", "expected_status": "REFUSED"},
+  {"question": "My change of circumstances occurred on 10 February 2026. How many days do I have to report it?", "expected_status": "ANSWERED", "expected_clauses": ["\u00a74.3.2"]},
+  {"question": "My change of circumstances occurred on 5 March 2026. How many days do I have to report it?", "expected_status": "ANSWERED", "expected_clauses": ["\u00a74.3.2"]},
+  {"question": "What is the income threshold for a household with 3 members for a determination made on 1 January 2026?", "expected_status": "ANSWERED", "expected_clauses": ["\u00a76.6.1"]},
+  {"question": "What is the income threshold for a household with 3 members for a determination made on 15 March 2026?", "expected_status": "ANSWERED", "expected_clauses": ["\u00a76.6.1"]},
+  {"question": "By what percentage is the award reduced under a sanction for a determination made on 1 February 2026?", "expected_status": "ANSWERED", "expected_clauses": ["\u00a710.5.2"]},
+  {"question": "By what percentage is the award reduced under a sanction for a determination made on 20 March 2026?", "expected_status": "ANSWERED", "expected_clauses": ["\u00a710.5.2"]},
+  {"question": "By what percentage is the award reduced under a sanction for a determination made on 20 March 2026 and what exception applies to failures to report?", "expected_status": "ANSWERED", "expected_clauses": ["\u00a710.5.2", "\u00a710.5.3A"]},
+  {"question": "What income threshold applies to a household with 2 members for a claim spanning from 15 February 2026 to 15 April 2026?", "expected_status": "ANSWERED", "expected_clauses": ["\u00a76.6.1", "\u00a75.Transitional", "\u00a77.4.3"]},
+  {"question": "How much employment income is disregarded for a claim determined on 5 April 2026?", "expected_status": "ANSWERED", "expected_clauses": ["\u00a76.4.1"]}
+]
