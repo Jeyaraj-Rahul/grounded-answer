@@ -19,6 +19,9 @@ class Clause:
     section: str
     source: str = "policy-manual.md"
     source_line: int = 0
+    effective_from: str | None = None
+    amendment_ref: str | None = None
+    applies_to_clause: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

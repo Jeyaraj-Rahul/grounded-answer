@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @dataclass(frozen=True)
 class Settings:
     manual_path: Path = ROOT / "Data" / "policy-manual.md"
+    amendment_path: Path = ROOT / "Data" / "Amendment No. 2026-01.md"
     index_path: Path = ROOT / "vectorstore" / "clauses.json"
     top_k: int = int(os.getenv("TOP_K", "8"))
     min_score: float = float(os.getenv("MIN_RELEVANCE_SCORE", "0.09"))

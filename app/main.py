@@ -3,17 +3,21 @@ from __future__ import annotations
 import argparse
 
 from app.config import Settings
-from app.generation import MalformedOllamaResponse, OllamaError, calculate_household_threshold, generate_with_ollama, grounded_fallback, validate_response
-from app.ingestion import parse_manual
+from app.generation import (MalformedOllamaResponse, OllamaError,
+                             calculate_earnings_disregard, calculate_household_threshold,
+                             calculate_reporting_deadline, calculate_sanction_rate,
+                             generate_with_ollama, grounded_fallback, validate_response)
+from app.ingestion import load_all_clauses, parse_manual
 from app.models import Response
-from app.reasoning import assess, conflict, find_conflicts, insufficient, invalid_model_response
+from app.reasoning import (assess, conflict, date_clarification, date_clarification_required,
+                           find_conflicts, insufficient, invalid_model_response)
 from app.retrieval import ClauseRetriever, save_clauses
 
 
 def build_retriever(settings: Settings) -> ClauseRetriever:
     if not settings.manual_path.exists():
         raise FileNotFoundError(f"Policy manual not found: {settings.manual_path}")
-    clauses = parse_manual(settings.manual_path)
+    clauses = load_all_clauses(settings.manual_path, getattr(settings, "amendment_path", None))
     if not clauses:
         raise ValueError("No numbered clauses were found in the policy manual.")
     save_clauses(clauses, settings.index_path)
@@ -25,12 +29,20 @@ def answer(question: str, retriever: ClauseRetriever, settings: Settings) -> Res
     evidence = assess(question, retrieved, settings.min_score)
     if not evidence.sufficient:
         return insufficient(evidence.reason, [r.clause.clause_id for r in evidence.relevant])
+    # Date-sensitive refusal: if the question asks for a specific amended figure but
+    # no date is given, we cannot safely apply either version — return a clarification.
+    # (General undated reporting questions are excluded to preserve the Day-1 conflict test.)
+    if date_clarification_required(question):
+        return date_clarification(question)
     conflicts = find_conflicts(question, evidence.relevant)
     if conflicts:
         return conflict([r.clause.clause_id for r in conflicts])
-    calculated = calculate_household_threshold(question, evidence.relevant)
-    if calculated:
-        return calculated
+    # Date-aware short-circuit handlers — resolve deterministic policy questions before Ollama
+    for handler in (calculate_earnings_disregard, calculate_reporting_deadline,
+                    calculate_sanction_rate, calculate_household_threshold):
+        result = handler(question, evidence.relevant)
+        if result is not None:
+            return result
     try:
         result = generate_with_ollama(question, evidence.relevant, settings)
     except MalformedOllamaResponse:
@@ -54,7 +66,9 @@ def render(response: Response, retriever: ClauseRetriever) -> str:
     if response.citations:
         label = "Conflicting clauses:" if response.status.value == "CONFLICT" else "Sources:"
         lines.extend(["", label])
-        lines.extend(f"- {c.clause_id} — {by_id[c.clause_id].section}" for c in response.citations)
+        for c in response.citations:
+            section_info = f" — {by_id[c.clause_id].section}" if c.clause_id in by_id else ""
+            lines.append(f"- {c.clause_id}{section_info}")
     if response.next_action:
         lines.extend(["", "Next step:", response.next_action])
     return "\n".join(lines)

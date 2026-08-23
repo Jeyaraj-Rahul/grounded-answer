@@ -45,9 +45,10 @@ def test_malformed_ollama_json_is_rejected(monkeypatch):
 
 def test_ollama_clause_id_without_section_symbol_is_normalised(monkeypatch):
     clause = next(c for c in parse_manual(Settings().manual_path) if c.clause_id == chr(0xA7) + "2.4.1")
-    payload = {"response": json.dumps({"status": "ANSWERED", "answer": "The limit is $4,000.",
-              "citations": [{"clause_id": "2.4.1", "reason": "states the limit"}],
-              "refusal_reason": None, "next_action": None})}
-    monkeypatch.setattr("app.generation.urlopen", lambda *_args, **_kwargs: FakeOllamaResponse(payload))
-    result = generate_with_ollama("What is the resource limit?", [RetrievedClause(clause, 0.9)], Settings())
-    assert result.citations[0].clause_id == chr(0xA7) + "2.4.1"
+    for variant in ("2.4.1", chr(0xA7) + "2.4.1", "$2.4.1(a)", "§ 2.4.1(a)"):
+        payload = {"response": json.dumps({"status": "ANSWERED", "answer": "The limit is $4,000.",
+                  "citations": [{"clause_id": variant, "reason": "states the limit"}],
+                  "refusal_reason": None, "next_action": None})}
+        monkeypatch.setattr("app.generation.urlopen", lambda *_args, **_kwargs: FakeOllamaResponse(payload))
+        result = generate_with_ollama("What is the resource limit?", [RetrievedClause(clause, 0.9)], Settings())
+        assert result.citations[0].clause_id == chr(0xA7) + "2.4.1"
