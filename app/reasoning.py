@@ -365,10 +365,14 @@ def date_clarification_required(question: str) -> bool:
 
     # Only fire for questions that ask for a specific figure/amount, not general ones
     asks_for_figure = bool(re.search(
-        r"\b(how much|what.*amount|what.*rate|what.*threshold|what.*figure|"
-        r"how many.*days|how long)\b", q
+        r"\b(how much|what.*amount|what.*rate|what.*threshold|what.*figure|how many.*days)\b",
+        q
     ))
     if not asks_for_figure:
+        return False
+
+    # Exclude reporting deadline questions (both dated and undated) from date clarification
+    if _REPORTING_QUESTION_RE.search(q):
         return False
 
     if not _DATE_SENSITIVE_PATTERNS.search(q):

@@ -29,20 +29,21 @@ def answer(question: str, retriever: ClauseRetriever, settings: Settings) -> Res
     evidence = assess(question, retrieved, settings.min_score)
     if not evidence.sufficient:
         return insufficient(evidence.reason, [r.clause.clause_id for r in evidence.relevant])
-    # Date-sensitive refusal: if the question asks for a specific amended figure but
-    # no date is given, we cannot safely apply either version — return a clarification.
-    # (General undated reporting questions are excluded to preserve the Day-1 conflict test.)
-    if date_clarification_required(question):
-        return date_clarification(question)
-    conflicts = find_conflicts(question, evidence.relevant)
-    if conflicts:
-        return conflict([r.clause.clause_id for r in conflicts])
-    # Date-aware short-circuit handlers — resolve deterministic policy questions before Ollama
+    # Date-aware short-circuit handlers — resolve deterministic policy questions before conflict detection
     for handler in (calculate_earnings_disregard, calculate_reporting_deadline,
                     calculate_sanction_rate, calculate_household_threshold):
         result = handler(question, evidence.relevant)
         if result is not None:
             return result
+    # Date-sensitive refusal: if the question asks for a specific amended figure but
+    # no date is given, we cannot safely apply either version — return a clarification.
+    # (General undated reporting questions are excluded to preserve the Day-1 conflict test.)
+    if date_clarification_required(question):
+        return date_clarification(question)
+    # Conflict detection after handlers for unresolved cases
+    conflicts = find_conflicts(question, evidence.relevant)
+    if conflicts:
+        return conflict([r.clause.clause_id for r in conflicts])
     try:
         result = generate_with_ollama(question, evidence.relevant, settings)
     except MalformedOllamaResponse:

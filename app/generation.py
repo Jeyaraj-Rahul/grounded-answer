@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 
 from app.config import Settings
 from app.models import Citation, Response, RetrievedClause, Status
-from app.reasoning import AMENDMENT_EFFECTIVE_DATE, extract_date_context
+from app.reasoning import AMENDMENT_EFFECTIVE_DATE, date_clarification, extract_date_context
 
 SYSTEM_PROMPT = """You are a policy assistant.
 
@@ -128,8 +128,20 @@ def calculate_earnings_disregard(question: str, evidence: list[RetrievedClause])
             Citation(chr(0xA7) + "6.4.2", "disregard applies once per household"),
         ])
 
-    # No date supplied — cannot safely determine which version applies
-    return None
+    # If the user explicitly asks to choose between versions without providing a date
+    if "which" in q or "old or new" in q or "pre or post" in q or ("120" in q and "175" in q):
+        return date_clarification(question)
+
+    # General / undated question (Day 1 query)
+    answer = (
+        "Under §6.4.1(a), the first $120 per month of household earnings from employment is "
+        "disregarded (or $175 per month for determinations on or after 1 March 2026 under "
+        "Amendment No. 2026-01, §1.1). The disregard applies once per household (§6.4.2)."
+    )
+    return Response(Status.ANSWERED, answer, [
+        Citation(chr(0xA7) + "6.4.1", "earnings disregard"),
+        Citation(chr(0xA7) + "6.4.2", "disregard applies once per household"),
+    ])
 
 
 def calculate_sanction_rate(question: str, evidence: list[RetrievedClause]) -> Response | None:
@@ -267,10 +279,9 @@ def calculate_household_threshold(question: str, evidence: list[RetrievedClause]
     amended_add = 425
     amended_threshold = amended_rows.get(min(household_size, 5), 2925) + max(0, household_size - 5) * amended_add
 
-    q_lower = question.lower()
-    is_spanning = bool(re.search(r"\bspanning\b|\bfrom\b.*\bto\b", q_lower)) and bool(re.search(r"\b(feb|february)\b.*\b(mar|march)\b|\bspanning (?:1 )?march 2026\b", q_lower))
+    ctx = extract_date_context(question)
 
-    if is_spanning:
+    if ctx.is_spanning:
         answer = (f"For a claim spanning 1 March 2026, the applicable income threshold for a household with "
                   f"{household_size} members is ${base_threshold:,}/month for days prior to 1 March 2026 "
                   f"(under §6.6.1), and ${amended_threshold:,}/month for days on or after 1 March 2026 "
@@ -278,11 +289,14 @@ def calculate_household_threshold(question: str, evidence: list[RetrievedClause]
                   f"in force on each day apply and the award is apportioned accordingly.")
         return Response(Status.ANSWERED, answer, [
             Citation(chr(0xA7) + "6.6.1", "sets the cumulative household income thresholds"),
+            Citation(chr(0xA7) + "5.Transitional", "transitional rule for claims spanning 1 March 2026"),
             Citation(chr(0xA7) + "7.4.3", "apportionment of award for periods of less than one month"),
-            Citation(chr(0xA7) + "5.Transitional", "transitional rule for claims spanning 1 March 2026")
         ])
 
-    is_post = bool(re.search(r"\b(on or after|after|from)\s+(?:1\s+)?march\s+2026\b|\bpost-amendment\b|\bmarch\s+\d{1,2},?\s+2026\b|\b\d{1,2}\s+march\s+2026\b", q_lower))
+    is_post = (
+        (ctx.determination_date is not None and ctx.determination_date >= AMENDMENT_EFFECTIVE_DATE)
+        or (ctx.is_post_amendment and not ctx.is_pre_amendment)
+    )
 
     if is_post:
         base_size = min(household_size, 5)

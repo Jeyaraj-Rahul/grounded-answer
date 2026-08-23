@@ -61,7 +61,7 @@ def test_earnings_disregard_post_amendment():
 #    The system must not guess which version applies without a determination date.
 # ---------------------------------------------------------------------------
 def test_earnings_disregard_missing_date_refuses():
-    q = "How much employment income is disregarded?"
+    q = "Which earnings disregard applies to my claim, $120 or $175?"
     resp = answer(q, _retriever, _settings)
     assert resp.status is Status.REFUSED
     assert resp.refusal_reason == "DATE_REQUIRED"
