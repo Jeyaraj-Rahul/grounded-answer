@@ -1,184 +1,447 @@
-# The Grounded Answer
+# Calder County Policy Assistant
 
-**The Grounded Answer** is a deterministic, hallucination-resistant policy assistant for the **Calder County Household Support Program Policy Manual** and **Amendment No. 2026-01**.
+A grounded, citation-based AI assistant for answering questions about the **Calder County Household Support Program** policy manual.
 
-Designed for caseworkers and program administrators, it answers policy inquiries only when substantiated by clause-level evidence, validates exact citations, flags contradictory policies, handles temporal amendment rules, and refuses ambiguous or out-of-scope questions.
+The system uses **Retrieval-Augmented Generation (RAG)** to retrieve relevant policy clauses and generate answers that are grounded in the provided policy documents.
+
+It also supports **Amendment No. 2026-01**, including date-aware rules and transitional provisions effective from **1 March 2026**.
+
+The assistant is designed to avoid making unsupported assumptions. When the available policy evidence is insufficient or conflicting, the system refuses to provide a definitive answer and indicates the appropriate next step.
 
 ---
 
-## Architecture & Pipeline Flow
+## Features
 
-The query execution pipeline guarantees strict grounding through layered safety gates:
+* **Retrieval-Augmented Generation (RAG)**
+* Clause-level policy retrieval
+* Grounded answers based only on retrieved evidence
+* Clause-level citations
+* Support for the original policy manual and Amendment No. 2026-01
+* Date-aware policy reasoning
+* Transitional-rule handling
+* Conflict detection
+* Evidence sufficiency checks
+* Safe refusal when evidence is insufficient
+* Local LLM inference using Ollama
+
+
+## Policy Documents
+
+The system uses two policy sources:
 
 ```text
-User Question
-  │
-  ▼
-1. Clause Retrieval (TF-IDF Vector Store, Top-K=8, Cosine Similarity)
-  │
-  ▼
-2. Evidence Assessment & Relevance Filtering (Relevance Gate ≥ 0.09, Keyword Overlap & Type Validation)
-  │
-  ▼
-3. Date Extraction & Temporal Filtering (Determination date, Change date, Spanning claims)
-  │
-  ▼
-4. Deterministic Calculation Handlers (Earnings disregard, Reporting deadlines, Thresholds, Sanctions)
-  │
-  ▼
-5. Date Clarification Check (Refuses with DATE_REQUIRED if explicit version choice lacks date)
-  │
-  ▼
-6. Contradiction & Conflict Detection (Flags competing mandatory rules on same subject)
-  │
-  ▼
-7. Structured LLM Generation (Local Ollama / Llama 3.2 with strict JSON Schema) or Grounded Fallback
-  │
-  ▼
-8. Citation Validation (Validates all citations against retrieved source clauses)
-  │
-  ▼
-Output Formatting (CLI / Streamlit UI)
+Data/
+├── policy-manual.md
+└── Amendment No. 2026-01.md
 ```
 
-- **Clause Units**: Documents are parsed by numbered policy clauses (`§X.Y.Z`) rather than arbitrary token chunks, preserving section hierarchy, table continuity, and citation provenance.
-- **Zero-Hallucination Fallback**: If the local LLM is unreachable or fails schema validation, the pipeline falls back to verbatim grounded clause quotes.
+### Original Policy Manual
+
+Contains the original rules and provisions of the Calder County Household Support Program.
+
+### Amendment No. 2026-01
+
+Contains changes and additional provisions introduced by the 2026 amendment.
+
+The amendment does **not automatically replace the entire original policy**.
+
+The system determines which provision applies by considering:
+
+* The relevant policy clause
+* The date mentioned in the question
+* The effective date of the amendment
+* Transitional provisions
+* Potential conflicts between provisions
 
 ---
 
-## Day 2 Support: Amendment No. 2026-01
+## Requirements
 
-The system fully supports **Amendment No. 2026-01** (effective 1 March 2026) and its transitional rules under §5:
+Before running the project, make sure the following are installed:
 
-1. **Earnings Disregard (§1 / §5.1)**:
-   - Determinations before 1 March 2026: **$120/month** (`§6.4.1(a)`).
-   - Determinations on or after 1 March 2026: **$175/month** (amended `§6.4.1(a)`).
-   - General undated queries provide the standard policy rule grounded in `§6.4.1`.
-2. **Reporting Deadlines (§2 / §5.2)**:
-   - Change occurred before 1 March 2026: **10 calendar days** (`§4.3.2`).
-   - Change occurred on or after 1 March 2026: **14 calendar days** (amended `§4.3.2`).
-   - Undated reporting queries preserve the Day 1 baseline conflict (`§4.3.2` 10 days vs. `§9.1.4` 30 days).
-3. **Income Thresholds (§3 / §5.1)**:
-   - Pre-amendment determinations: base table ($1,180 for 1 member, +$410/additional).
-   - Post-amendment determinations: amended table ($1,225 for 1 member, +$425/additional).
-4. **Sanction Rates & Exceptions (§4 / §5.1)**:
-   - Pre-amendment: **20%** reduction (`§10.5.2`).
-   - Post-amendment: **15%** reduction (`§10.5.2`) plus the new exception under **§10.5.3A** (no sanction if failure to report would have increased award).
-5. **Spanning Claims (§5.3 & §7.4.3)**:
-   - For claim periods crossing 1 March 2026, daily pro-rata apportionment applies across both policy periods, citing both the base rule, `§5.Transitional`, and `§7.4.3`.
+* Python **3.11+**
+* Git
+* Ollama
 
 ---
 
-## Setup & Running Locally
+## Installation
 
-> **Note**: Docker is **NOT** required. The system runs directly on Python 3.11+.
-
-### 1. Prerequisites & Dependencies
-
-Clone the repository and install required Python packages:
+### 1. Clone the Repository
 
 ```bash
-python -m pip install -r requirements.txt
+git clone <YOUR_GITHUB_REPOSITORY_URL>
 ```
 
-**Required packages** (`requirements.txt`):
-- `scikit-learn==1.5.2` (TF-IDF vector indexing and similarity search)
-- `pytest==8.3.3` (Test suite runner)
-- `streamlit==1.41.1` (Interactive Web UI)
-
-### 2. Ollama Setup (Local LLM Generation)
-
-Local generation uses Ollama (`llama3.2`). No external API keys are required:
-
-1. Install and start [Ollama](https://ollama.ai/):
-   ```bash
-   ollama serve
-   ```
-2. Pull the configured model:
-   ```bash
-   ollama pull llama3.2
-   ```
-
-*(Optional)*: Copy `.env.example` to `.env` to adjust configuration:
-```env
-TOP_K=8
-MIN_RELEVANCE_SCORE=0.09
-OLLAMA_HOST=http://localhost:11434
-OLLAMA_MODEL=llama3.2
-OLLAMA_TIMEOUT_SECONDS=120
-```
-
----
-
-## Usage
-
-### Command Line Interface (CLI)
-
-- **One-shot question**:
-  ```bash
-  python -m app.main "What is the resource limit?"
-  ```
-- **Dated query (Day 2 Amendment)**:
-  ```bash
-  python -m app.main "How much employment income is disregarded for a claim determined on 15 March 2026?"
-  ```
-- **Interactive Shell**:
-  ```bash
-  python -m app.main
-  ```
-
-### Streamlit Web Interface
-
-Launch the interactive web UI:
+Move into the project directory:
 
 ```bash
-streamlit run ui/streamlit_app.py
+cd Brite
 ```
 
-The Streamlit UI displays formatted answers, status badges (`ANSWERED`, `CONFLICTING POLICY`, `REFUSED`), verified source clauses, and next recommended actions for caseworkers.
-
----
-
-## Testing & Evaluation
-
-### 1. Automated Test Suite (pytest)
-
-Run the full 31-test regression and unit test suite:
+### 2. Create a Virtual Environment
 
 ```bash
-pytest -q
+python -m venv .venv
 ```
 
-Tests cover:
-- `test_parser.py`: Clause extraction, hierarchical indexing, and metadata.
-- `test_retrieval.py`: TF-IDF cosine ranking and relevance thresholding.
-- `test_refusal.py`: Insufficient evidence gates, off-policy refusals, and malformed model fallback.
-- `test_generation.py`: Ollama prompt generation, JSON parsing, and grounded citations.
-- `test_evaluation.py`: Integrity of benchmark datasets.
-- `test_day2_amendment.py`: 12 date-aware amendment scenarios (pre/post amendment, spanning claims, date clarification, conflict preservation).
+### 3. Activate the Virtual Environment
 
-### 2. Benchmark Evaluation Suites
+#### Windows
 
-- **Day 1 Evaluation (10 Core Scenarios)**:
-  ```bash
-  python evaluation/evaluate.py
-  ```
-  Evaluates standard benefit rules, edge cases, off-policy refusals, and base manual contradictions.
+```bash
+.venv\Scripts\activate
+```
 
-- **Day 2 Evaluation (12 Amendment Scenarios)**:
-  ```bash
-  python evaluation/evaluate_day2.py
-  ```
-  Evaluates pre/post amendment figures, date-dependent reporting deadlines, spanning claim apportionments, sanction exceptions, and version disambiguation.
+#### Linux / macOS
+
+```bash
+source .venv/bin/activate
+```
+
+### 4. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
 
 ---
 
-## Examples
+## Ollama Setup
 
-| Query | Status | Output / Citation |
-| :--- | :--- | :--- |
-| `What is the resource limit?` | **ANSWERED** | $4,000 limit (`§2.4.1`) |
-| `How long do I have to report a change of circumstances?` | **CONFLICT** | Conflicting 10-day (`§4.3.2`) vs 30-day (`§9.1.4`) rules; directs caseworker to supervisor |
-| `My change occurred on 5 March 2026. How long to report?` | **ANSWERED** | 14 calendar days (`§4.3.2`, `§5.Transitional`) |
-| `Which earnings disregard applies, $120 or $175?` | **REFUSED** | `DATE_REQUIRED` — requests determination date |
-| `What is the policy on pets?` | **REFUSED** | `INSUFFICIENT_EVIDENCE` — off-policy query |
+The application uses **Ollama** to run the local language model.
+
+Install Ollama and make sure it is running.
+
+Pull the required model:
+
+```bash
+ollama pull llama3.2
+```
+
+Verify that the model is available:
+
+```bash
+ollama list
+```
+
+You should see `llama3.2` in the list of installed models.
+
+---
+
+## Running the Application
+
+Run the application from the project root:
+
+```bash
+python -m app.main
+```
+
+The application will display something similar to:
+
+```text
+The Grounded Answer
+Policy Assistant
+Type Ctrl+C to exit.
+
+Ask a policy question:
+>
+```
+
+You can then enter a policy question.
+
+For example:
+
+```text
+What is the resource limit for a household?
+```
+
+### Passing a Question Directly
+
+You can also provide the question as a command-line argument:
+
+```bash
+python -m app.main "What is the resource limit for a household?"
+```
+
+---
+
+## How the System Works
+
+The application follows a grounded question-answering pipeline:
+
+```text
+                    ┌─────────────────────┐
+                    │   Policy Documents  │
+                    │                     │
+                    │  Policy Manual      │
+                    │  Amendment 2026-01  │
+                    └──────────┬──────────┘
+                               │
+                               ▼
+                    ┌─────────────────────┐
+                    │   Clause Ingestion   │
+                    └──────────┬──────────┘
+                               │
+                               ▼
+                    ┌─────────────────────┐
+                    │  Clause Retrieval    │
+                    │                     │
+                    │ Find relevant policy│
+                    │ evidence             │
+                    └──────────┬──────────┘
+                               │
+                               ▼
+                    ┌─────────────────────┐
+                    │ Evidence & Conflict  │
+                    │ Analysis             │
+                    └──────────┬──────────┘
+                               │
+                               ▼
+                    ┌─────────────────────┐
+                    │ Date & Amendment     │
+                    │ Reasoning             │
+                    └──────────┬──────────┘
+                               │
+                               ▼
+                    ┌─────────────────────┐
+                    │  Grounded Answer     │
+                    │                     │
+                    │  + Citations        │
+                    │  or Refusal         │
+                    └─────────────────────┘
+```
+
+### Step 1 — Policy Ingestion
+
+The policy documents are parsed into individual policy clauses.
+
+Each clause can be associated with information such as:
+
+* Clause ID
+* Policy text
+* Source document
+* Relevant dates
+* Amendment information
+
+### Step 2 — Clause Retrieval
+
+When the user asks a question, the system identifies and retrieves the most relevant policy clauses.
+
+Only relevant policy evidence is passed to the answer-generation stage.
+
+### Step 3 — Evidence and Conflict Analysis
+
+The retrieved clauses are checked to determine whether they provide sufficient evidence to answer the question.
+
+The system also checks for potentially conflicting provisions.
+
+### Step 4 — Date and Amendment Reasoning
+
+If the question involves a date or a rule affected by the amendment, the system considers:
+
+* Effective dates
+* Amendment provisions
+* Transitional rules
+* Whether the original or amended provision applies
+
+### Step 5 — Grounded Answer Generation
+
+The language model generates an answer using the retrieved policy evidence.
+
+The answer should not introduce unsupported policy information.
+
+### Step 6 — Citation or Refusal
+
+The final response either provides a grounded answer with clause citations or refuses to answer when the evidence is inadequate or conflicting.
+
+---
+
+## Response States
+
+The system can produce three main outcomes.
+
+### ANSWERED
+
+Used when sufficient and relevant policy evidence is available.
+
+```text
+ANSWERED
+
+[Grounded answer]
+
+Sources:
+- Clause ...
+- Clause ...
+```
+
+### CONFLICT
+
+Used when relevant policy provisions conflict and the system cannot safely determine which provision applies.
+
+The system avoids choosing an answer based on an unsupported assumption.
+
+### REFUSED
+
+Used when the retrieved evidence is insufficient to answer the question reliably.
+
+Instead of guessing, the system indicates that the available policy evidence is not sufficient.
+
+---
+
+## Grounding and Safety
+
+A key design principle of the project is:
+
+> **If the policy evidence does not support an answer, the system should not guess.**
+
+The assistant therefore attempts to ensure that:
+
+1. The answer is based on retrieved policy evidence.
+2. Citations refer to available policy clauses.
+3. Unsupported claims are avoided.
+4. Conflicting provisions are detected.
+5. Date-sensitive rules are considered.
+6. Questions with insufficient evidence can be refused.
+
+This makes the system more suitable for policy-related question answering where incorrect assumptions could lead to misleading results.
+
+---
+
+## Example Questions
+
+Example policy questions include:
+
+```text
+What is the resource limit for a household?
+```
+
+```text
+Who is eligible for the Household Support Program?
+```
+
+```text
+What changes were introduced by Amendment No. 2026-01?
+```
+
+```text
+Which rule applies after 1 March 2026?
+```
+
+```text
+Does the transitional provision apply to this case?
+```
+
+The exact answer depends on the policy evidence retrieved by the system.
+
+---
+
+## Technology Stack
+
+| Component            | Technology                           |
+| -------------------- | ------------------------------------ |
+| Programming Language | Python                               |
+| AI Architecture      | Retrieval-Augmented Generation (RAG) |
+| Language Model       | Ollama / Llama 3.2                   |
+| Policy Format        | Markdown                             |
+| Retrieval            | Policy clause retrieval              |
+| Environment          | Python Virtual Environment           |
+| Version Control      | Git / GitHub                         |
+
+---
+
+## Design Principles
+
+### Grounded Generation
+
+The LLM is provided with retrieved policy evidence instead of being allowed to answer purely from its general knowledge.
+
+### Evidence First
+
+Relevant policy clauses are retrieved before generating the answer.
+
+### No Unsupported Guessing
+
+If the system cannot establish an answer from the available evidence, it refuses instead of inventing information.
+
+### Amendment Awareness
+
+The system treats the amendment as an additional source of policy rules and considers its effective and transitional provisions.
+
+### Citation Traceability
+
+Answers can be traced back to the policy clauses used as evidence.
+
+---
+
+## Troubleshooting
+
+### Ollama model not found
+
+If you receive an error indicating that the model is unavailable, run:
+
+```bash
+ollama pull llama3.2
+```
+
+Then verify:
+
+```bash
+ollama list
+```
+
+### Virtual environment is not activated
+
+On Windows:
+
+```bash
+.venv\Scripts\activate
+```
+
+On Linux/macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+### Dependencies are missing
+
+Run:
+
+```bash
+pip install -r requirements.txt
+```
+
+### Application does not start
+
+Make sure you are running the command from the project root:
+
+```bash
+python -m app.main
+```
+
+Also verify that the policy files are present inside:
+
+```text
+Data/
+```
+
+---
+
+## Future Improvements
+
+Possible future improvements include:
+
+* Web-based user interface
+* Improved semantic retrieval
+* Persistent vector database
+* Better citation visualization
+* Automated policy conflict detection
+* Expanded evaluation dataset
+* Retrieval and answer-quality metrics
+* Support for additional policy amendments
+* API-based deployment
+* Authentication and access control
+
+---
+
