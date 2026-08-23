@@ -48,10 +48,16 @@ def assess(question: str, retrieved: list[RetrievedClause], min_score: float) ->
 
 
 def _requested_information_type(question: str) -> str | None:
-    words = set(re.findall(r"[a-zA-Z]+", question.lower()))
-    for information_type in ("MONETARY_VALUE", "PERCENTAGE", "DEADLINE", "QUANTITY"):
-        if words & TYPE_CUES[information_type]:
-            return information_type
+    q = question.lower()
+    words = set(re.findall(r"[a-zA-Z]+", q))
+    if words & TYPE_CUES["MONETARY_VALUE"]:
+        return "MONETARY_VALUE"
+    if words & TYPE_CUES["PERCENTAGE"]:
+        return "PERCENTAGE"
+    if re.search(r"\b(how\s+many|number\s+of)\s+(?:calendar\s+)?(?:days?|weeks?)\b|\bdeadline\b|\bhow\s+long\b", q):
+        return "DEADLINE"
+    if re.search(r"\bhow\s+many\b|\bnumber\s+of\b", q):
+        return "QUANTITY"
     return None
 
 
@@ -88,7 +94,7 @@ def find_conflicts(question: str, evidence: list[RetrievedClause]) -> list[Retri
     conflicts: list[RetrievedClause] = []
     for index, left in enumerate(candidates):
         for right in candidates[index + 1:]:
-            if _rules_conflict(left, right):
+            if _same_question_action(left, right, cues) and _rules_conflict(left, right):
                 conflicts.extend([left, right])
     return _unique_by_clause_id(conflicts)
 
@@ -118,6 +124,15 @@ def _rules_conflict(left: RetrievedClause, right: RetrievedClause) -> bool:
     # A clause that calls a different period "required under" the same rule is
     # an explicit incompatible cross-reference, not complementary detail.
     return _same_measurement_kind(left_values, right_values)
+
+
+def _same_question_action(left: RetrievedClause, right: RetrievedClause, cues: set[str]) -> bool:
+    """Require shared action cues, not a single broad topical word."""
+    left_words = set(re.findall(r"[a-zA-Z]{4,}", left.clause.text.lower()))
+    right_words = set(re.findall(r"[a-zA-Z]{4,}", right.clause.text.lower()))
+    shared_cues = cues & left_words & right_words
+    required = 2 if len(cues) >= 2 else 1
+    return len(shared_cues) >= required
 
 
 def _directly_references_required_rule(left: str, right: str) -> bool:

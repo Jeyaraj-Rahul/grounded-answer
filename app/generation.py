@@ -21,7 +21,8 @@ manual is ambiguous. Refuse questions outside the evidence; never fill gaps with
 assumptions. Return only JSON matching the requested schema.
 
 The evidence checker has already found the supplied evidence sufficient and
-consistent. Therefore, return status ANSWERED. Do not independently declare a
+consistent. Therefore, return status ANSWERED with at least one citation. Copy each
+provided clause ID exactly, including its § symbol. Do not independently declare a
 conflict merely because clauses are related, provide calculation details, or
 describe an exception."""
 
@@ -50,7 +51,8 @@ class MalformedOllamaResponse(OllamaError):
 
 def validate_response(response: Response, evidence: list[RetrievedClause]) -> bool:
     available = {item.clause.clause_id for item in evidence}
-    return bool(response.answer.strip()) and all(c.clause_id in available for c in response.citations)
+    has_required_citation = response.status is not Status.ANSWERED or bool(response.citations)
+    return bool(response.answer.strip()) and has_required_citation and all(c.clause_id in available for c in response.citations)
 
 
 def grounded_fallback(evidence: list[RetrievedClause]) -> Response:
@@ -127,7 +129,7 @@ def _parse_response(content: object) -> Response:
         citations = data.get("citations")
         if data.get("status") not in Status._value2member_map_ or not isinstance(data.get("answer"), str) or not isinstance(citations, list):
             raise ValueError("response has an invalid schema")
-        parsed_citations = [Citation(item["clause_id"], item.get("reason", "")) for item in citations
+        parsed_citations = [Citation(_normalise_clause_id(item["clause_id"]), item.get("reason", "")) for item in citations
                             if isinstance(item, dict) and isinstance(item.get("clause_id"), str)]
         if len(parsed_citations) != len(citations):
             raise ValueError("citation has an invalid schema")
@@ -135,3 +137,9 @@ def _parse_response(content: object) -> Response:
                         data.get("refusal_reason"), data.get("next_action"))
     except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
         raise MalformedOllamaResponse("Ollama returned an invalid structured response.") from exc
+
+
+def _normalise_clause_id(clause_id: str) -> str:
+    """Accept an Ollama citation that omitted the section symbol, then validate it."""
+    value = clause_id.strip()
+    return value if value.startswith(chr(0xA7)) else chr(0xA7) + value

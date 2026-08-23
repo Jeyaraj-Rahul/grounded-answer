@@ -3,7 +3,7 @@ from app.generation import MalformedOllamaResponse
 from app.ingestion import parse_manual
 from app.main import answer, build_retriever, render
 from app.models import Citation, Response, RetrievedClause, Status
-from app.reasoning import find_conflicts
+from app.reasoning import assess, find_conflicts
 
 
 def test_conflicting_reporting_periods_are_not_resolved():
@@ -34,6 +34,21 @@ def test_reporting_deadline_wording_still_surfaces_the_conflict():
     result = answer("How many days does a recipient have to report a change of circumstances?", build_retriever(Settings()), Settings())
     assert result.status is Status.CONFLICT
     assert {c.clause_id for c in result.citations} >= {chr(0xA7) + "4.3.2", chr(0xA7) + "9.1.4"}
+
+
+def test_review_request_and_panel_deadline_are_not_cross_section_conflicts():
+    clauses = parse_manual(Settings().manual_path)
+    selected = [RetrievedClause(next(c for c in clauses if c.clause_id == chr(0xA7) + clause_id), 0.9)
+                for clause_id in ("11.1.2", "8.2.3", "12.3.2", "12.3.3")]
+    assert find_conflicts("How long do I have to request a review?", selected) == []
+    assert find_conflicts("What is the deadline for the Panel to issue reasons?", selected) == []
+
+
+def test_valid_income_and_determination_questions_pass_type_check():
+    retriever = build_retriever(Settings())
+    for question in ("How much employment income is disregarded?", "When must the Department determine an application?"):
+        evidence = assess(question, retriever.search(question), Settings().min_score)
+        assert evidence.sufficient, evidence.reason
 
 
 def test_resource_limit_and_resource_exclusions_are_complementary():
